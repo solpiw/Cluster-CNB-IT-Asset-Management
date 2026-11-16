@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>จับฉลากแลกของขวัญ</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fff6ef;--card:#ffffff;--ink:#2b2020;--mute:#7a6a6a;--acc:#d6336c;--accink:#ffffff;--soft:#fff0f5;--line:#f0dcd5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1c1517;--card:#271d20;--ink:#f6eaea;--mute:#b9a5a8;--acc:#ff7aa8;--accink:#2b1018;--soft:#38242b;--line:#43303a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1c1517;--card:#271d20;--ink:#f6eaea;--mute:#b9a5a8;--acc:#ff7aa8;--accink:#2b1018;--soft:#38242b;--line:#43303a}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Sarabun,'Noto Sans Thai','Leelawadee UI',Tahoma,system-ui,sans-serif;font-size:16px;line-height:1.5}
+#root{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px}
+h1{font-size:22px;margin:0 0 14px}
+label{display:block;margin:12px 0;font-size:14px;color:var(--mute)}
+input,textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 18px;background:var(--acc);color:var(--accink);font-weight:600;margin-top:8px}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:8px 12px;margin:0;font-size:14px}
+.mute{color:var(--mute);font-size:14px}.err{color:#d03050;min-height:1.2em}
+.row{display:flex;gap:8px;align-items:center;margin:10px 0}.row b{min-width:84px;word-break:break-word}.row input{margin:0;font-size:13px}
+.center{text-align:center}.big{font-size:34px;font-weight:700;color:var(--acc);margin:10px 0;word-break:break-word}
+.gift{font-size:64px}.shake{animation:sh .5s infinite}
+@keyframes sh{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+.pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+</style></head><body><div id="root"></div><script>
+(()=>{
+const $=s=>document.querySelector(s),root=$('#root');
+const enc=new TextEncoder(),dec=new TextDecoder();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const hex=u=>[...u].map(x=>x.toString(16).padStart(2,'0')).join('');
+function encode(arr){const k=rnd(256),b=enc.encode(JSON.stringify(arr));return 'g'+hex([k,...b.map(x=>x^k)])}
+function decode(h){try{const u=Uint8Array.from(h.slice(1).match(/../g).map(x=>parseInt(x,16)));const k=u[0];const a=JSON.parse(dec.decode(u.slice(1).map(x=>x^k)));return Array.isArray(a)&&a.length>=2?a:null}catch(e){return null}}
+function copy(text,btn){const done=()=>{const o=btn.textContent;btn.textContent='คัดลอกแล้ว ✓';setTimeout(()=>btn.textContent=o,1500)};
+ (navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(done).catch(()=>{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done()}catch(e){}t.remove()})}
+
+function setupView(){
+ root.innerHTML=`<div class="card"><h1>🎁 จับฉลากแลกของขวัญ</h1>
+ <label>ชื่องาน (ไม่บังคับ)<input id="t" placeholder="เช่น แลกของขวัญปีใหม่"></label>
+ <label>รายละเอียด (ไม่บังคับ)<input id="d" placeholder="เช่น งบ 500 บาท แลกกันวันที่ 25 ธ.ค."></label>
+ <label>รายชื่อผู้เข้าร่วม บรรทัดละ 1 คน (อย่างน้อย 3 คน)<textarea id="n" rows="8"></textarea></label>
+ <p id="err" class="err"></p><button id="go">สร้างลิงก์ส่วนตัวของแต่ละคน</button></div>`;
+ $('#go').onclick=()=>{
+  const names=$('#n').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(names.length<3){$('#err').textContent='ต้องมีอย่างน้อย 3 คน';return}
+  if(new Set(names.map(s=>s.toLowerCase())).size!==names.length){$('#err').textContent='มีชื่อซ้ำกัน ลองเติมนามสกุลหรือเลขต่อท้ายให้ต่างกัน';return}
+  const title=$('#t').value.trim(),note=$('#d').value.trim(),order=shuffle(names);
+  const people=names.map(n=>({name:n,token:encode([n,order[(order.indexOf(n)+1)%order.length],title,note])}));
+  linksView(people);
+ };
+}
+
+function linksView(people){
+ let base=location.origin+location.pathname;
+ root.innerHTML=`<div class="card"><h1>ลิงก์ของแต่ละคน</h1>
+ <p class="mute">ส่งลิงก์ให้แต่ละคนแบบส่วนตัว ผลการจับฉลากอยู่ในลิงก์ของแต่ละคน ไม่ได้เก็บไว้ที่ไหนเลย และผู้จัดไม่เห็นว่าใครจับใคร ถ้าไม่เปิดลิงก์ของคนอื่น</p>
+ <label>ลิงก์หลักของหน้านี้ (ถ้าไม่ตรงกับลิงก์ที่ใช้แชร์ ให้วางทับ)<input id="base" value="${esc(base)}"></label>
+ <div id="list"></div><button id="all" class="ghost">คัดลอกทั้งหมด</button><br><button id="back" class="ghost">เริ่มใหม่</button></div>`;
+ const url=p=>base.replace(/#.*$/,'')+'#'+p.token;
+ const draw=()=>{$('#list').innerHTML=people.map((p,i)=>`<div class="row"><b>${esc(p.name)}</b><input readonly value="${esc(url(p))}"><button class="sm ghost" data-i="${i}">คัดลอก</button></div>`).join('');
+  $('#list').querySelectorAll('button').forEach(b=>b.onclick=()=>copy(url(people[b.dataset.i]),b))};
+ draw();
+ $('#base').oninput=e=>{base=e.target.value.trim();draw()};
+ $('#all').onclick=e=>copy(people.map(p=>p.name+': '+url(p)).join('\n'),e.target);
+ $('#back').onclick=setupView;
+}
+
+function drawView(me){
+ const [n,t,title,note]=me;
+ const head=`<p class="mute">${esc(title||'จับฉลากแลกของขวัญ')}</p>${note?`<p class="mute">${esc(note)}</p>`:''}`;
+ root.innerHTML=`<div class="card center">${head}<h1>สวัสดี ${esc(n)}</h1><div class="gift">🎁</div><p class="mute">กดเพื่อจับฉลาก ได้ผลแล้วจะไม่ซ้ำกับชื่อตัวเอง</p><button id="draw">จับฉลาก</button></div>`;
+ $('#draw').onclick=()=>{
+  const icons=['🎄','⭐','🎀','🧸','🍬','❄️','🔔','🎁'];
+  root.innerHTML=`<div class="card center">${head}<div class="gift shake">🎁</div><div class="big" id="spin">…</div></div>`;
+  let k=0;const iv=setInterval(()=>{$('#spin').textContent=icons[rnd(icons.length)];if(++k>16){clearInterval(iv);
+   root.innerHTML=`<div class="card center">${head}<div class="gift pop">🎁</div><p>${esc(n)} ได้จับ</p><div class="big pop">${esc(t)}</div><p class="mute">เก็บเป็นความลับนะ 🤫 เปิดลิงก์ซ้ำก็ได้ผลเดิม</p></div>`}},110);
+ };
+}
+
+function render(){
+ const h=location.hash.slice(1);
+ if(!h){setupView();return}
+ const me=decode(h);
+ if(me)drawView(me);else root.innerHTML='<div class="card center"><h1>ลิงก์ไม่ถูกต้อง</h1><p class="mute">ลองขอลิงก์ส่วนตัวจากผู้จัดอีกครั้ง</p></div>';
+}
+window.addEventListener('hashchange',render);
+render();
+})();
+</script></body></html>
